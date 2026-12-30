@@ -209,10 +209,11 @@ class Rows:
 ERR = []     # προβλήματα χώρου· τυπώνονται όλα στο τέλος
 
 class Deck:
-    def __init__(self, num, slug, title, sub, src, ex, big=44):
+    def __init__(self, num, slug, title, sub, src, ex, big=44, tag=None, meta=None):
+        self.info = meta
         self.num, self.slug, self.title, self.src, self.ex = num, slug, title, src, ex
         self.p = p = Presentation(); p.slide_width, p.slide_height = Pt(960), Pt(540)
-        c = p.core_properties; c.title = f"ΠΛΗ11 · {num}. {title}"; c.author = TEACHER or "ΠΛΗ11"; c.language = "el-GR"
+        c = p.core_properties; c.title = f"ΠΛΗ11 · {num}. {title}" if num else f"ΠΛΗ11 · {title}"; c.author = TEACHER or "ΠΛΗ11"; c.language = "el-GR"
         first, self.lay = p.slide_layouts[0], p.slide_layouts[5]
         for lay in (first, self.lay):
             for ph in list(lay.placeholders):
@@ -230,7 +231,7 @@ class Deck:
             sh._element.getparent().remove(sh._element)
         while nlines(title, 860, big, True) > 1: big -= 1
         self._ph(s.shapes.title, title, big, INK, MSO_ANCHOR.MIDDLE, True); self._ph(s.placeholders[1], sub, 18, TEXT, MSO_ANCHOR.MIDDLE, False)
-        label(s, L, 162, 700, f"Ενότητα {num} από 10 · {src.split(' ·')[0]}", BLUE, 12).text_frame.paragraphs[0].runs[0].font.bold = False
+        label(s, L, 162, 700, tag or f"Ενότητα {num} από 10 · {src.split(' ·')[0]}", BLUE, 12).text_frame.paragraphs[0].runs[0].font.bold = False
         self.meta = s; self.n = 1; s.notes_slide.notes_text_frame.text = "Πηγή: " + src
     def _ph(self, ph, t, size, color, anchor, bold):
         tf = ph.text_frame; tf.word_wrap = True; tf.vertical_anchor = anchor; tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
@@ -268,6 +269,6 @@ class Deck:
     def recap(self, cards, text, nxt):
         self.page("Σύνοψη", "Τι κρατάμε", [[Card(*c) for c in cards], [Text(text, 17)], [Card(*nxt)]], ("Για το σπίτι", f"Οι **{self.ex} ασκήσεις** της ενότητας {self.num} στο Εργαστήριο του σάιτ. Ελέγχονται αμέσως."), gap=24)
     def save(self):
-        box(self.meta, L, 328, 830, 20, f"Θεωρία + {self.ex} ασκήσεις στο σάιτ          {self.n} διαφάνειες", 13, TEXT)
+        box(self.meta, L, 328, 830, 20, f"{self.info or f'Θεωρία + {self.ex} ασκήσεις στο σάιτ'}          {self.n} διαφάνειες", 13, TEXT)
         box(self.meta, L, 356, 830, 20, "Αρχές Τεχνολογίας Λογισμικού · Βασισμένο στις διαφάνειες των ΟΣΣ του ΕΑΠ", 13, MUTED)
         f = os.path.join(OUT, f"plh11-{self.num:02d}-{self.slug}.pptx"); self.p.save(f); print("OK", os.path.basename(f), self.n, "διαφάνειες")
