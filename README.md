@@ -36,6 +36,8 @@ py tools/make_slides.py
 powershell -ExecutionPolicy Bypass -File tools/convert.ps1
 ```
 
+Μετά από κάθε αλλαγή στα αρχεία, ανέβασε το `?v=3` στη `deckBtns` του `js/app.js` και στο `index.html`, αλλιώς ο browser μπορεί να δείχνει τα παλιά.
+
 ## Δημοσίευση στο GitHub Pages
 
 1. Ανέβασε τον φάκελο σε ένα repository.

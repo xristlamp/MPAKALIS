@@ -17,7 +17,7 @@
   // οι δικές μας διαφάνειες της ενότητας (tools/make_slides.py)
   function deckBtns(u) {
     var f = "files/slides/plh11-" + (u.num < 10 ? "0" : "") + u.num + "-" + u.slides;
-    return '<a class="btn" href="' + f + '.pdf" target="_blank" rel="noopener">🖥️ Διαφάνειες</a><a class="btn check" href="' + f + '.pptx" download>PowerPoint ↓</a>';
+    return '<a class="btn" href="' + f + '.pdf?v=3" target="_blank" rel="noopener">🖥️ Διαφάνειες</a><a class="btn check" href="' + f + '.pptx?v=3" download>PowerPoint ↓</a>';
   }
 
   /* ---------- XP ---------- */
