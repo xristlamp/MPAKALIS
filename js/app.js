@@ -15,9 +15,11 @@
   }
 
   // οι δικές μας διαφάνειες της ενότητας (tools/make_slides.py)
+  var DV = 6;   // αύξησέ το όταν αλλάζουν οι διαφάνειες
+  function deckPath(u) { return "files/slides/plh11-" + (u.num < 10 ? "0" : "") + u.num + "-" + u.slides; }   // num 0 = η συνολική εικόνα (tools/make_intro.py)
   function deckBtns(u) {
-    var f = "files/slides/plh11-" + (u.num < 10 ? "0" : "") + u.num + "-" + u.slides;   // num 0 = η συνολική εικόνα (tools/make_intro.py)
-    return '<a class="btn" href="' + f + '.pdf?v=6" target="_blank" rel="noopener">🖥️ Διαφάνειες</a><a class="btn check" href="' + f + '.pptx?v=6" download>PowerPoint ↓</a>';
+    var f = deckPath(u);
+    return '<a class="btn" href="' + f + '.pdf?v=' + DV + '" target="_blank" rel="noopener">🖥️ Διαφάνειες</a><a class="btn check" href="' + f + '.pptx?v=' + DV + '" download>PowerPoint ↓</a>';
   }
 
   /* ---------- XP ---------- */
@@ -51,7 +53,15 @@
       var l = exs(u.num), d = nDone(l), rd = done["t" + u.num], full = rd && d === l.length;
       return '<article class="quest sticker' + (full ? " done" : "") + '" style="--i:' + i + '"><div class="node">' + (full ? "✓" : u.num) + '</div><div class="top"><span class="pill">' + u.emoji + " Ενότητα " + u.num + "</span>" + (rd ? '<span class="pill ok">✓ Διαβάστηκε</span>' : "") +
         '<span class="pill">🧪 ' + d + "/" + l.length + "</span></div><h3>" + esc(u.title) + "</h3><p>" + esc(u.desc) + '</p><div class="actions"><a class="btn go" href="#theoria/' + u.num + '">Διάβασε →</a><a class="btn" href="#lab/' + u.num + '">🧪 Ασκήσεις</a>' + deckBtns(u) + '<a class="btn check" href="' + DECKS[u.ref[0]][1] + "#page=" + u.ref[1] + '" target="_blank" rel="noopener">Διαφάνειες ΕΑΠ ' + u.ref[1] + "–" + u.ref[2] + "</a></div></article>";
-    }).join("") + oldWindow() + "</div>";
+    }).join("") + pastWindow() + oldWindow() + "</div>";
+  }
+  // Κουτί: παλιά θέματα που είναι στις διαφάνειες του ΕΑΠ (PAST στο content.js)
+  function pastWindow() {
+    var area = "";
+    return '<details class="quest sticker old" open><summary><span class="node">🎯</span><span class="top"><span class="pill ok">Στις διαφάνειες ΕΑΠ</span></span><b>Παλιά θέματα: τι έπεφτε και είναι στη θεωρία</b><small>Από 8 γραπτά του 2005–2015. Από εδώ ξεκίνα.</small></summary>' + PAST.map(function (x) {
+      var h = x.area !== area ? "<h4>" + esc(x.area) + "</h4>" : ""; area = x.area;
+      return h + '<div class="old-row"><div><b>' + esc(x.title) + "</b><span>Ενότητα " + x.u + ". " + esc(x.desc) + '</span></div><span class="pill">' + esc(x.n) + '</span><div class="actions"><a class="btn" href="' + deckPath(unit(x.u)) + ".pdf?v=" + DV + "#page=" + x.p + '" target="_blank" rel="noopener">🎯 Θέμα</a><a class="btn check" href="#lab/' + x.u + '">🧪 Ασκήσεις</a></div></div>';
+    }).join("") + "</details>";
   }
   // Παράθυρο: παλιά θέματα που δεν είναι στις διαφάνειες του ΕΑΠ (EXTRA στο content.js)
   function oldWindow() {

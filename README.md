@@ -10,7 +10,7 @@
 
 | Αρχείο | Τι έχει |
 |---|---|
-| `js/content.js` | θεωρία (`UNITS`), κάρτες (`CARDS`), συμβουλές (`TIPS`), παράθυρο «παλιά θέματα» (`EXTRA`) |
+| `js/content.js` | θεωρία (`UNITS`), κάρτες (`CARDS`), συμβουλές (`TIPS`), παλιά θέματα εντός θεωρίας (`PAST`) και εκτός (`EXTRA`) |
 | `js/lab.js` | οι ασκήσεις (`LAB`) και τα PDF (`DECKS`) |
 | `js/diagrams.js` | τα διαγράμματα, ως δεδομένα |
 | `js/graph.js` | σχεδίαση SVG, κανόνες ΔΡΔ, σύγκριση με τη λύση, παραγωγή ΔΔΠ |
@@ -49,7 +49,7 @@ py tools/make_slides.py
 powershell -ExecutionPolicy Bypass -File tools/convert.ps1
 ```
 
-Μετά από κάθε αλλαγή στα αρχεία, αύξησε το `?v=` στη `deckBtns` του `js/app.js` και στο `index.html`, αλλιώς ο browser μπορεί να δείχνει τα παλιά.
+Μετά από κάθε αλλαγή στα αρχεία, αύξησε το `DV` στο `js/app.js` και στο `index.html`, αλλιώς ο browser μπορεί να δείχνει τα παλιά.
 
 ## Δημοσίευση στο GitHub Pages
 

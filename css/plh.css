@@ -149,14 +149,15 @@ figcaption { text-align: center; font-size: 13.5px; color: var(--muted); margin-
 .old > p { margin: 14px 0 0; }
 .old h4 { margin: 20px 0 0; font-size: 15px; color: var(--muted); }
 .old-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px 16px; align-items: center; padding: 12px 0; border-bottom: 2px dashed var(--chip); }
+.old-row .actions { grid-column: 3; }
 .old-row > div:first-child span { display: block; color: var(--muted); font-size: 14.5px; }
-.old-row:last-child { border: 0; grid-template-columns: minmax(0, 1fr) auto; }
+.old-row:last-child { border: 0; }
 @media (max-width: 900px) {
   .envhead, .dash, .reader, .py-grid { grid-template-columns: minmax(0, 1fr); }
   .missions, .toc { position: static; } .ms-list { max-height: none; }
 }
 @media (max-width: 640px) {
-  .old-row, .old-row:last-child { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  .old-row { grid-template-columns: minmax(0, 1fr); justify-items: start; } .old-row .actions { grid-column: 1; }
   .path { padding-left: 0; } .path::before { display: none; }
   .node { position: static; width: 44px; height: 44px; font-size: 17px; margin-bottom: 8px; }
   .tabbar { gap: 8px; } .tabbtn { padding: 8px 12px; font-size: 14.5px; }
