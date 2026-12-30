@@ -20,7 +20,7 @@
 | `files/slides/` | οι δικές μας διαφάνειες, pptx και pdf ανά ενότητα |
 | `files/*.pdf` | οι διαφάνειες του ΕΑΠ που ανοίγουν από τους συνδέσμους |
 | `tools/` | τα script που φτιάχνουν τις διαφάνειες |
-| `files/slides/plh11-00-synoliki-eikona` | η συνολική παρουσίαση για το πρώτο μάθημα (`tools/make_intro.py`), χωρίς σύνδεσμο στο σάιτ |
+| `files/slides/plh11-00-synoliki-eikona` | η συνολική παρουσίαση για το πρώτο μάθημα (`tools/make_intro.py`), πρώτη κάρτα στην αρχική |
 
 ## Νέα άσκηση
 
@@ -37,7 +37,7 @@ py tools/make_slides.py
 powershell -ExecutionPolicy Bypass -File tools/convert.ps1
 ```
 
-Μετά από κάθε αλλαγή στα αρχεία, ανέβασε το `?v=3` στη `deckBtns` του `js/app.js` και στο `index.html`, αλλιώς ο browser μπορεί να δείχνει τα παλιά.
+Μετά από κάθε αλλαγή στα αρχεία, αύξησε το `?v=` στη `deckBtns` του `js/app.js` και στο `index.html`, αλλιώς ο browser μπορεί να δείχνει τα παλιά.
 
 ## Δημοσίευση στο GitHub Pages
 
