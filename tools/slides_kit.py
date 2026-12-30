@@ -17,6 +17,7 @@ OUT = os.path.join(SITE, "files", "slides")
 INK, TEXT, MUTED, RULE, PAPER = "171B26", "4A5265", "6F778C", "D3D9E4", "FBFCFE"
 BLUE, BLUE_BG, GOLD, GOLD_BG = "2F4BD8", "E4E8FB", "9A6B0C", "F6EDD6"
 NODE, YELLOW, RED = "8FB0FF", "FFD23F", "D92D20"
+TOTAL = 10                                  # όσες στηρίζονται στις διαφάνειες του ΕΑΠ. Οι 11–17 βγήκαν μόνο από παλιά θέματα
 TEACHER = "Λαμπρόπουλος Χρήστος"            # γράφεται κάτω δεξιά· βάλε "" για να φύγει
 SANS, MONO = "Segoe UI", "Consolas"
 L, R, TOP, FOOT = 45, 905, 113, 477
@@ -33,7 +34,7 @@ def width(t, size, bold=False, mono=False):
 
 def nlines(t, w, size, bold=False):
     n = 0
-    for part in t.replace("**", "").split("\n"):
+    for part in re.sub(r"_\{(.*?)\}", r"\1", t.replace("**", "").replace("__", "")).split("\n"):
         cur = ""; n += 1
         for word in part.split(" "):
             if cur and width(cur + " " + word, size, bold) > w * .97: n += 1; cur = word
@@ -47,8 +48,14 @@ def run(p, t, size, color=INK, bold=False, font=SANS):
     r.font.size, r.font.bold, r.font.name, r.font.color.rgb = Pt(size), bold, font, rgb(color)
 
 def rich(p, t, size, color=INK, bold=False):
+    """**έντονα**, _{δείκτης} και __υπογραμμισμένο__"""
     for i, part in enumerate(t.split("**")):
-        if part: run(p, part, size, INK if i % 2 else color, bold or bool(i % 2))
+        for q in re.split(r"(_\{.*?\}|__.*?__)", part):
+            if not q: continue
+            sub, und = q.startswith("_{"), q.startswith("__")
+            run(p, q[2:-1] if sub else q[2:-2] if und else q, size, INK if i % 2 else color, bold or bool(i % 2))
+            if sub: p.runs[-1]._r.get_or_add_rPr().set("baseline", "-25000")
+            if und: p.runs[-1].font.underline = True
 
 def box(s, x, y, w, h, t="", size=20, color=INK, bold=False, align=None, mid=False, wrap=True, font=None):
     sh = s.shapes.add_textbox(Pt(x), Pt(y), Pt(w), Pt(h)); tf = sh.text_frame
@@ -140,7 +147,8 @@ def spaced(sh, v):
     return sh
 def label(s, x, y, w, t, color=BLUE, size=10): return spaced(box(s, x, y, w, 14, caps(t), size, color, True, font=MONO, mid=True), 100)
 def th(t, w, size): return nlines(t, w, size) * size * 1.36
-KW = r"(Procedure|End_Procedure|Local Var|Call|Case|End_Case|IN/OUT|\bIN\b|\bof\b)"
+KW = (r"(Procedure|End_Procedure|Local Var|Call|Case|End_Case|IN/OUT|\bIN\b|\bof\b|\b(?:cobegin|coend|begin|end|var|while|SELECT|DISTINCT|FROM|WHERE|GROUP BY|HAVING|ORDER BY|AND|OR|NOT|AS|IS|NULL|ALL|JOIN|ON|"
+      r"EXCEPT|UNION|INTERSECT|COUNT|SUM|AVG|MAX|MIN|CREATE|TABLE|VIEW|DELETE|INSERT INTO|VALUES|UPDATE|SET|PRIMARY KEY|FOREIGN KEY|REFERENCES|INTEGER|CHAR)\b)")
 
 # Τα κομμάτια μιας διαφάνειας. Το καθένα: ύψος για δεδομένο πλάτος + σχεδίαση.
 class Card:
@@ -206,11 +214,95 @@ class Rows:
             rect(s, x, y + 2, self.bw, 20, PAPER, RULE, lw=.75); box(s, x, y + 2, self.bw, 20, a, 11, BLUE, align=PP_ALIGN.CENTER, mid=True, font=MONO)
             box(s, x + self.bw + 12, y, w - self.bw - 12, k, t, self.z, INK); y += k
 
+class Alg:
+    """εκφράσεις σχεσιακής άλγεβρας, με δείκτες _{...}"""
+    def __init__(self, lines, gold=False, size=17): self.l, self.g, self.z = lines.split("\n"), gold, size
+    def h(self, w): return len(self.l) * self.z * 1.55 + 20
+    def draw(self, s, x, y, w, h):
+        for q in self.l:
+            if nlines(q, w - 28, self.z) > 1: ERR.append(f"φαρδιά έκφραση {q}")
+        rect(s, x, y, w, h, PAPER, RULE, lw=.75); rect(s, x, y, 3, h, GOLD if self.g else BLUE)
+        for i, q in enumerate(self.l): box(s, x + 16, y + 10 + i * self.z * 1.55, w - 24, self.z * 1.5, q, self.z, INK, mid=True)
+class Net:
+    """Διάγραμμα από κόμβους και γραμμές, σε συντεταγμένες vw×vh.
+    n: {όνομα: (είδος, x, y[, πλάτος, ύψος[, κείμενο]])}  είδος: ent, weak, rel, idr (προσδιορίζουσα), att, key, pkey (διακρίνουσα), mul, isa, c (κύκλος), st (κατάσταση)
+    e: [(από, προς[, ετικέτα[, σημαίες]])]  σημαίες: "=" ολική συμμετοχή, ">" βέλος, "~" ετικέτα από την κάτω/δεξιά πλευρά"""
+    S = dict(ent=(120, 40), weak=(120, 40), rel=(130, 58), idr=(130, 58), att=(96, 32), key=(96, 32), pkey=(96, 32), mul=(100, 36), isa=(64, 44), c=(44, 44), st=(120, 44))
+    def __init__(self, height, vw, vh, n, e, alt="", gold=False, kmax=1.25): self.H, self.vw, self.vh, self.n, self.e, self.a, self.g, self.k = height, vw, vh, n, e, alt, gold, kmax
+    def h(self, w): return self.H
+    def draw(self, s, x, y, w, h):
+        rect(s, x, y, w, h, "FFFFFF", RULE, lw=.75); rect(s, x, y, 3, h, GOLD if self.g else BLUE)
+        k = min((w - 20) / self.vw, (h - 14) / self.vh, self.k); ox, oy = x + 3 + (w - self.vw * k) / 2, y + (h - self.vh * k) / 2
+        if 13 * k < 9.5: ERR.append(f"μικρά γράμματα στο «{self.a}» {13 * k:.1f}")
+        g0 = s.shapes.add_group_shape(); g0.name = "Διάγραμμα"; g0._element.nvGrpSpPr.cNvPr.set("descr", self.a or "Διάγραμμα")
+        class T: shapes = g0.shapes
+        G = {}
+        for nm, v in self.n.items():
+            d = self.S[v[0]]; bw, bh = (v[3], v[4]) if len(v) > 4 else (v[3] if len(v) > 3 else d[0], d[1]); G[nm] = (v[0], v[1], v[2], bw, bh, v[5] if len(v) > 5 else nm)
+        def edge(a, tx, ty):
+            kd, cx, cy, bw, bh, _ = G[a]; dx, dy = tx - cx, ty - cy; rx, ry = bw / 2, bh / 2
+            if kd in ("rel", "idr"): q = 1 / (abs(dx) / rx + abs(dy) / ry)
+            elif kd in ("att", "key", "pkey", "mul", "c"): q = 1 / ((dx / rx) ** 2 + (dy / ry) ** 2) ** .5
+            else: q = min(rx / abs(dx) if dx else 9e9, ry / abs(dy) if dy else 9e9)
+            return cx + dx * q, cy + dy * q
+        labels = []
+        for e in self.e:
+            a, b, t, fl = (list(e) + ["", ""])[:4]; A, B = G[a], G[b]; c = 0
+            if "(" in fl: c = float(re.search(r"\((-?\d+)\)", fl)[1])       # παράλληλη μετατόπιση όταν υπάρχουν δύο γραμμές
+            L = ((B[1] - A[1]) ** 2 + (B[2] - A[2]) ** 2) ** .5; nx, ny = -(B[2] - A[2]) / L, (B[1] - A[1]) / L
+            p, q = edge(a, B[1] + nx * c, B[2] + ny * c), edge(b, A[1] + nx * c, A[2] + ny * c)
+            for o in ((-2.2, 2.2) if "=" in fl else (0,)):
+                cn = T.shapes.add_connector(1, Pt(ox + (p[0] + nx * o) * k), Pt(oy + (p[1] + ny * o) * k), Pt(ox + (q[0] + nx * o) * k), Pt(oy + (q[1] + ny * o) * k))
+                cn.line.color.rgb = rgb(INK); cn.line.width = Pt(1.25); st = cn._element.find(qn("p:style")); cn._element.remove(st)
+                if ">" in fl: cn.line._get_or_add_ln().append(parse_xml('<a:tailEnd xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" type="triangle" w="med" len="med"/>'))
+            if t:
+                sd = 1 if "~" in fl else -1; vx, vy = (nx, ny) if ny * sd > 0 or (abs(ny) < .01 and nx * sd > 0) else (-nx, -ny)
+                tw = width(t, 13, True); off = 11 + abs(vx) * tw / 2
+                labels.append(((p[0] + q[0]) / 2 + vx * off, (p[1] + q[1]) / 2 + vy * off, t))
+        for nm, (kd, cx, cy, bw, bh, tx) in G.items():
+            O, D, RC = MSO_SHAPE.OVAL, MSO_SHAPE.DIAMOND, MSO_SHAPE.RECTANGLE
+            shp = {"ent": RC, "weak": RC, "rel": D, "idr": D, "isa": MSO_SHAPE.ISOSCELES_TRIANGLE, "st": MSO_SHAPE.ROUNDED_RECTANGLE}.get(kd, O)
+            fill = {"ent": NODE, "weak": NODE, "rel": "FFE8A3", "idr": "FFE8A3", "isa": "FFE8A3", "c": NODE, "st": "E3EBFF"}.get(kd, "FFFFFF")
+            put = lambda m, f: rect(T, ox + (cx - bw / 2 + m) * k, oy + (cy - bh / 2 + m * (bh / bw if shp == D else 1)) * k, (bw - 2 * m) * k, (bh - 2 * m * (bh / bw if shp == D else 1)) * k, f, INK, shp, 1.25)
+            put(0, fill)
+            if kd in ("weak", "mul"): put(3.5, fill)
+            if kd == "idr": put(9, fill)
+            size = round(13 * k * 2) / 2; lines = tx.split("\n")
+            if max(width(q, 13, kd in ("ent", "weak", "rel", "idr")) for q in lines) > bw - (2 if kd not in ("rel", "idr") else 18): ERR.append(f"στενός κόμβος «{tx}» στο «{self.a}»")
+            b = box(T, ox + (cx - bw / 2) * k, oy + (cy - bh / 2 + (9 if kd == "isa" else 0)) * k, bw * k, (bh - (9 if kd == "isa" else 0)) * k, tx, size, INK, kd in ("ent", "weak", "rel", "idr", "c"), PP_ALIGN.CENTER, True, False)
+            if kd in ("key", "pkey"):
+                for pp in b.text_frame.paragraphs:
+                    for r in pp.runs: r._r.get_or_add_rPr().set("u", "sng" if kd == "key" else "dash")
+        for lx, ly, t in labels:
+            size = round(13 * k * 2) / 2; tw = width(t, size, True) + 4; box(T, ox + lx * k - tw / 2, oy + ly * k - size * .7, tw, size * 1.4, t, size, GOLD, True, PP_ALIGN.CENTER, True, False)
+class Gantt:
+    """segs: [(όνομα, από, ως)]"""
+    COL = {"Α": NODE, "Β": YELLOW, "Γ": "9BE3C4", "Δ": "FFB8D0", "Ε": "D9C8FF", "Χ": "FFD5D2"}
+    def __init__(self, segs, bar=30, gold=False): self.s, self.b, self.g = segs, bar, gold
+    def h(self, w): return self.b + 36
+    def draw(self, s, x, y, w, h):
+        rect(s, x, y, w, h, "FFFFFF", RULE, lw=.75); rect(s, x, y, 3, h, GOLD if self.g else BLUE)
+        T0, T1 = self.s[0][1], self.s[-1][2]; u = (w - 44) / (T1 - T0); X = lambda t: x + 24 + (t - T0) * u
+        for n, a, b in self.s:
+            rect(s, X(a), y + 9, (b - a) * u, self.b, self.COL.get(n, "FFFFFF"), INK, lw=1); box(s, X(a), y + 9, (b - a) * u, self.b, n, 14, INK, True, PP_ALIGN.CENTER, True, False)
+        for t in sorted({q for _, a, b in self.s for q in (a, b)}): box(s, X(t) - 14, y + 11 + self.b, 28, 16, str(t), 11, TEXT, align=PP_ALIGN.CENTER, font=MONO, mid=True)
+class Bits:
+    """μια διεύθυνση κομμένη σε πεδία: [(τίτλος, bits, από κάτω, χρυσό;)]"""
+    def __init__(self, f, w=None): self.f, self.w = f, w
+    def h(self, w): return 74
+    def draw(self, s, x, y, w, h):
+        n = sum(len(f[1]) + 3 for f in self.f); u = min(w / n, 22)
+        for t, b, d, g in self.f:
+            q = (len(b) + 3) * u; label(s, x, y, q, t, GOLD if g else BLUE)
+            rect(s, x, y + 17, q - 4, 32, GOLD_BG if g else BLUE_BG, None); box(s, x, y + 17, q - 4, 32, b, 16, INK, True, PP_ALIGN.CENTER, True, False, MONO)
+            if width(b, 16, mono=True) > q - 6: ERR.append(f"στενά bits {b}")
+            box(s, x, y + 53, q - 4, 18, d, 13, TEXT, align=PP_ALIGN.CENTER, mid=True, wrap=False); x += q
+
 ERR = []     # προβλήματα χώρου· τυπώνονται όλα στο τέλος
 
 class Deck:
-    def __init__(self, num, slug, title, sub, src, ex, big=44, tag=None, meta=None):
-        self.info = meta
+    def __init__(self, num, slug, title, sub, src, ex, big=44, tag=None, meta=None, area="Τεχν. Λογισμικού", hw=None, base="Βασισμένο στις διαφάνειες των ΟΣΣ του ΕΑΠ"):
+        self.info, self.hw, self.base = meta, hw, base
         self.num, self.slug, self.title, self.src, self.ex = num, slug, title, src, ex
         self.p = p = Presentation(); p.slide_width, p.slide_height = Pt(960), Pt(540)
         c = p.core_properties; c.title = f"ΠΛΗ11 · {num}. {title}" if num else f"ΠΛΗ11 · {title}"; c.author = TEACHER or "ΠΛΗ11"; c.language = "el-GR"
@@ -224,14 +316,14 @@ class Deck:
         s = p.slides.add_slide(first); n0 = len(s.shapes)
         # σταθερό πλαίσιο: μπάρα, σήμα, όνομα → μπαίνουν στις διατάξεις
         rect(s, 0, 0, 9, 540, BLUE); rect(s, 780, 21, 26, 26, BLUE, None, MSO_SHAPE.ROUNDED_RECTANGLE, rad=.15); box(s, 780, 21, 26, 26, "11", 13, "FFFFFF", True, PP_ALIGN.CENTER, True)
-        box(s, 812, 19, 130, 30, "ΠΛΗ11\nΤεχν. Λογισμικού", 10, INK, True, mid=True)
+        box(s, 812, 19, 130, 30, "ΠΛΗ11\n" + area, 10, INK, True, mid=True)
         if TEACHER: box(s, 657, 505, 248, 18, TEACHER, 10, MUTED, align=PP_ALIGN.RIGHT, font=MONO)
         for sh in list(s.shapes)[n0:]:
             for lay in (first, self.lay): lay.shapes._spTree.append(copy.deepcopy(sh._element))
             sh._element.getparent().remove(sh._element)
         while nlines(title, 860, big, True) > 1: big -= 1
         self._ph(s.shapes.title, title, big, INK, MSO_ANCHOR.MIDDLE, True); self._ph(s.placeholders[1], sub, 18, TEXT, MSO_ANCHOR.MIDDLE, False)
-        label(s, L, 162, 700, tag or f"Ενότητα {num} από 10 · {src.split(' ·')[0]}", BLUE, 12).text_frame.paragraphs[0].runs[0].font.bold = False
+        label(s, L, 162, 700, tag or f"Ενότητα {num} από {TOTAL} · {src.split(' ·')[0]}", BLUE, 12).text_frame.paragraphs[0].runs[0].font.bold = False
         self.meta = s; self.n = 1; s.notes_slide.notes_text_frame.text = "Πηγή: " + src
     def _ph(self, ph, t, size, color, anchor, bold):
         tf = ph.text_frame; tf.word_wrap = True; tf.vertical_anchor = anchor; tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
@@ -266,9 +358,11 @@ class Deck:
         return s
     def goals(self, items, card, foot):
         self.page("Στόχοι", "Τι θα ξέρεις στο τέλος", [[Rows([(str(i + 1), t) for i, t in enumerate(items)])], [Card(*card)]], foot)
+    before_recap = {}       # {ενότητα: συνάρτηση(deck)}· το γεμίζει το exam_pages.py
     def recap(self, cards, text, nxt):
-        self.page("Σύνοψη", "Τι κρατάμε", [[Card(*c) for c in cards], [Text(text, 17)], [Card(*nxt)]], ("Για το σπίτι", f"Οι **{self.ex} ασκήσεις** της ενότητας {self.num} στο Εργαστήριο του σάιτ. Ελέγχονται αμέσως."), gap=24)
+        if self.num in self.before_recap: self.before_recap[self.num](self)
+        self.page("Σύνοψη", "Τι κρατάμε", [[Card(*c) for c in cards], [Text(text, 17)], [Card(*nxt)]], ("Για το σπίτι", self.hw or f"Οι **{self.ex} ασκήσεις** της ενότητας {self.num} στο Εργαστήριο του σάιτ. Ελέγχονται αμέσως."), gap=24)
     def save(self):
         box(self.meta, L, 328, 830, 20, f"{self.info or f'Θεωρία + {self.ex} ασκήσεις στο σάιτ'}          {self.n} διαφάνειες", 13, TEXT)
-        box(self.meta, L, 356, 830, 20, "Αρχές Τεχνολογίας Λογισμικού · Βασισμένο στις διαφάνειες των ΟΣΣ του ΕΑΠ", 13, MUTED)
+        box(self.meta, L, 356, 830, 20, "Αρχές Τεχνολογίας Λογισμικού · " + self.base, 13, MUTED)
         f = os.path.join(OUT, f"plh11-{self.num:02d}-{self.slug}.pptx"); self.p.save(f); print("OK", os.path.basename(f), self.n, "διαφάνειες")

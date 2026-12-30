@@ -17,7 +17,7 @@
   // οι δικές μας διαφάνειες της ενότητας (tools/make_slides.py)
   function deckBtns(u) {
     var f = "files/slides/plh11-" + (u.num < 10 ? "0" : "") + u.num + "-" + u.slides;   // num 0 = η συνολική εικόνα (tools/make_intro.py)
-    return '<a class="btn" href="' + f + '.pdf?v=4" target="_blank" rel="noopener">🖥️ Διαφάνειες</a><a class="btn check" href="' + f + '.pptx?v=4" download>PowerPoint ↓</a>';
+    return '<a class="btn" href="' + f + '.pdf?v=6" target="_blank" rel="noopener">🖥️ Διαφάνειες</a><a class="btn check" href="' + f + '.pptx?v=6" download>PowerPoint ↓</a>';
   }
 
   /* ---------- XP ---------- */
@@ -47,11 +47,20 @@
 
   /* ---------- θεωρία ---------- */
   function theoryList() {
-    panel.innerHTML = '<div class="path"><article class="quest sticker"><div class="node">★</div><div class="top"><span class="pill">🗺️ Πρώτο μάθημα</span></div><h3>Όλη η ΠΛΗ11 με μια ματιά</h3><p>Η συνολική εικόνα: ένα παράδειγμα που περνάει από όλα τα στάδια του μαθήματος.</p><div class="actions">' + deckBtns({ num: 0, slides: "synoliki-eikona" }) + "</div></article>" + UNITS.map(function (u, i) {
+    panel.innerHTML = '<div class="path"><article class="quest sticker"><div class="node">★</div><div class="top"><span class="pill">🗺️ Πρώτο μάθημα</span></div><h3>Όλη η ΠΛΗ11 με μια ματιά</h3><p>Η συνολική εικόνα: ένα παράδειγμα που περνάει από όλα τα στάδια του μαθήματος.</p><div class="actions">' + deckBtns({ num: 0, slides: "synoliki-eikona" }) + '</div></article>' + UNITS.map(function (u, i) {
       var l = exs(u.num), d = nDone(l), rd = done["t" + u.num], full = rd && d === l.length;
       return '<article class="quest sticker' + (full ? " done" : "") + '" style="--i:' + i + '"><div class="node">' + (full ? "✓" : u.num) + '</div><div class="top"><span class="pill">' + u.emoji + " Ενότητα " + u.num + "</span>" + (rd ? '<span class="pill ok">✓ Διαβάστηκε</span>' : "") +
         '<span class="pill">🧪 ' + d + "/" + l.length + "</span></div><h3>" + esc(u.title) + "</h3><p>" + esc(u.desc) + '</p><div class="actions"><a class="btn go" href="#theoria/' + u.num + '">Διάβασε →</a><a class="btn" href="#lab/' + u.num + '">🧪 Ασκήσεις</a>' + deckBtns(u) + '<a class="btn check" href="' + DECKS[u.ref[0]][1] + "#page=" + u.ref[1] + '" target="_blank" rel="noopener">Διαφάνειες ΕΑΠ ' + u.ref[1] + "–" + u.ref[2] + "</a></div></article>";
-    }).join("") + "</div>";
+    }).join("") + oldWindow() + "</div>";
+  }
+  // Παράθυρο: παλιά θέματα που δεν είναι στις διαφάνειες του ΕΑΠ (EXTRA στο content.js)
+  function oldWindow() {
+    var area = "";
+    return '<details class="quest sticker old"><summary><span class="node">🗝️</span><span class="top"><span class="pill warn">Εκτός διαφανειών ΕΑΠ</span></span><b>Παλιά θέματα: τι έπεφτε, αλλά δεν είναι στη θεωρία</b><small>Από 8 γραπτά του 2005–2015. Πάτα για να ανοίξει.</small></summary>' +
+      "<p>Δεν ξέρουμε αν είναι στη φετινή ύλη. Έλεγξε πρώτα το «Ύλη Εξετάσεων» στο study.eap.gr.</p>" + EXTRA.map(function (u) {
+        var h = u.area !== area ? "<h4>" + esc(u.area) + "</h4>" : ""; area = u.area;
+        return h + '<div class="old-row"><div><b>' + (u.num ? u.num + ". " : "") + esc(u.title) + "</b><span>" + esc(u.desc) + '</span></div><span class="pill">' + esc(u.n) + '</span><div class="actions">' + deckBtns(u.deck || u) + "</div></div>";
+      }).join("") + '<h4>Όλη η εικόνα των παλιών γραπτών</h4><div class="old-row"><div><b>Χάρτης της εξέτασης</b><span>Μονάδες, χρόνος, συχνές παγίδες, και τι από αυτά έχει η θεωρία.</span></div><div class="actions">' + deckBtns({ num: 18, slides: "xartis-exetasis" }) + "</div></div></details>";
   }
   function theoryUnit(u) {
     var k = "t" + u.num, i = UNITS.indexOf(u), nx = UNITS[i + 1];

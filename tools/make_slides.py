@@ -2,6 +2,7 @@
 # Χρήση:  py tools\make_slides.py   και μετά   powershell -ExecutionPolicy Bypass -File tools\convert.ps1
 import sys
 from slides_kit import *
+import exam_pages            # οι διαφάνειες «Στην εξέταση», μπαίνουν πριν από κάθε σύνοψη
 sys.stdout.reconfigure(encoding="utf8")
 A, B, C = "ΟΣΣ1 · Τεχνολογία Λογισμικού, διαφάνειες ", "ΟΣΣ2 · ΔΔΠ & ψευδοκώδικας, διαφάνειες ", "ΟΣΣ2 · Αντικειμενοστρεφής, διαφάνειες "
 SOL = Label("Λύση", True)
