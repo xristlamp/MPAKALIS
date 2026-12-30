@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="el" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ΠΛΗ11 · Αρχές Τεχνολογίας Λογισμικού</title>
+<meta name="description" content="Θεωρία, διαδραστικές ασκήσεις, κάρτες και τεστ για την ΠΛΗ11.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231d1b2f'/%3E%3Ccircle cx='32' cy='32' r='15' fill='%238fb0ff'/%3E%3Cpath d='M4 32h11M47 32h13' stroke='%23ffd23f' stroke-width='5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/base.css?v=1">
+<link rel="stylesheet" href="css/plh.css?v=1">
+</head>
+<body>
+<button class="theme" id="theme" type="button"></button>
+<canvas id="confetti"></canvas>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="wrap">
+  <header class="envhead">
+    <div>
+      <div class="badge-emo" aria-hidden="true">🧭</div>
+      <h1>ΠΛΗ11 · Αρχές Τεχνολογίας Λογισμικού</h1>
+      <p class="lead">Διάβασε την ενότητα, σχεδίασε το διάγραμμα, βρες τα λάθη. Κάθε άσκηση ελέγχεται αμέσως.</p>
+    </div>
+    <div class="hero" id="hero"></div>
+  </header>
+
+  <div class="dash">
+    <div class="tile sticker"><div class="player">
+      <div class="avatar" id="avatar">🙂<b id="lvl">Lv 1</b></div>
+      <div style="flex:1;min-width:0">
+        <div class="k">Η πρόοδός σου</div>
+        <div class="v"><span class="count" id="xp">0</span> XP</div>
+        <div class="xpbar" aria-hidden="true"><i id="xpbar" style="width:0"></i></div>
+        <div class="sub" id="xpsub"></div>
+      </div></div></div>
+    <a class="tile sticker" id="next" href="#theoria"></a>
+    <button class="tile sticker tip" id="tip" type="button" title="Πάτα για άλλο tip">
+      <div class="k">💡 Να θυμάσαι</div><div class="v" id="tip-text"></div><div class="more">πάτα για άλλο ↻</div>
+    </button>
+  </div>
+
+  <nav class="tabbar" id="tabbar" aria-label="Ενότητες του site">
+    <a class="tabbtn" data-tab="theoria" href="#theoria">📚 Θεωρία <span class="n" id="n-t"></span></a>
+    <a class="tabbtn" data-tab="lab" href="#lab">🧪 Εργαστήριο <span class="n" id="n-l"></span></a>
+    <a class="tabbtn" data-tab="kartes" href="#kartes">🃏 Κάρτες <span class="n" id="n-k"></span></a>
+    <a class="tabbtn" data-tab="test" href="#test">📝 Τεστ</a>
+  </nav>
+  <main id="panel"></main>
+  <footer>Ανεπίσημο βοήθημα μελέτης, βασισμένο στις διαφάνειες των ΟΣΣ της Θ.Ε. ΠΛΗ11. Η πρόοδός σου μένει μόνο σε αυτόν τον browser.
+    <button type="button" class="chip" id="wipe" style="font-size:12.5px;padding:3px 9px">Μηδενισμός προόδου</button></footer>
+</div>
+<script src="js/graph.js?v=1"></script>
+<script src="js/diagrams.js?v=1"></script>
+<script src="js/content.js?v=1"></script>
+<script src="js/lab.js?v=1"></script>
+<script src="js/views.js?v=1"></script>
+<script src="js/app.js?v=1"></script>
+</body>
+</html>
