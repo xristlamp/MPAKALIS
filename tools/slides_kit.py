@@ -1,6 +1,6 @@
-# Εργαλεία για τις διαφάνειες της ΠΛΗ11. Όλες οι διαστάσεις σε pt, διαφάνεια 960×540.
+# Εργαλεία για τις διαφάνειες της ΠΛΗ11, στη μορφή των μαθημάτων Python (LAMPROPOULOS). Όλες οι διαστάσεις σε pt, διαφάνεια 960×540.
 # Τα διαγράμματα έρχονται από το js του σάιτ και γίνονται κανονικά σχήματα του PowerPoint.
-import json, os, re, subprocess
+import copy, json, os, re, subprocess, unicodedata
 import xml.etree.ElementTree as ET
 from PIL import ImageFont
 from pptx import Presentation
@@ -14,10 +14,12 @@ from pptx.oxml.ns import qn
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.dirname(HERE)
 OUT = os.path.join(SITE, "files", "slides")
-INK, TEXT, MUTED, RULE, SOFT = "171B26", "3E4658", "6B7387", "D3D9E4", "EEF2FF"
-BLUE, NODE, YELLOW, GREEN, GREEN_BG, RED = "2F4BD8", "8FB0FF", "FFD23F", "0B7A4B", "DDF5E9", "D92D20"
+INK, TEXT, MUTED, RULE, PAPER = "171B26", "4A5265", "6F778C", "D3D9E4", "FBFCFE"
+BLUE, BLUE_BG, GOLD, GOLD_BG = "2F4BD8", "E4E8FB", "9A6B0C", "F6EDD6"
+NODE, YELLOW, RED = "8FB0FF", "FFD23F", "D92D20"
+TEACHER = "Λαμπρόπουλος Χρήστος"            # γράφεται κάτω δεξιά· βάλε "" για να φύγει
 SANS, MONO = "Segoe UI", "Consolas"
-L, R, TOP, BOTTOM = 56, 904, 128, 486
+L, R, TOP, FOOT = 45, 905, 113, 477
 W = R - L
 SVG = json.loads(subprocess.run(["node", os.path.join(HERE, "diagrams_svg.js")], capture_output=True, check=True).stdout.decode("utf8"))
 _f = {}
@@ -131,129 +133,141 @@ def diagram(s, name, x, y, w, h, kmax=1.7, alt=""):
     return oy + vh * k
 
 # ---------- παρουσίαση ----------
+def caps(t): return "".join(c for c in unicodedata.normalize("NFD", t.upper()) if unicodedata.category(c) != "Mn" or c == "\u0308")
+def spaced(sh, v):
+    for p in sh.text_frame.paragraphs:
+        for r in p.runs: r._r.get_or_add_rPr().set("spc", str(v))
+    return sh
+def label(s, x, y, w, t, color=BLUE, size=10): return spaced(box(s, x, y, w, 14, caps(t), size, color, True, font=MONO, mid=True), 100)
+def th(t, w, size): return nlines(t, w, size) * size * 1.36
+KW = r"(Procedure|End_Procedure|Local Var|Call|Case|End_Case|IN/OUT|\bIN\b|\bof\b)"
+
+# Τα κομμάτια μιας διαφάνειας. Το καθένα: ύψος για δεδομένο πλάτος + σχεδίαση.
+class Card:
+    def __init__(self, title, body, tone="blue"): self.t, self.b, self.bg = title, body, BLUE_BG if tone == "blue" else GOLD_BG
+    def h(self, w): return 42 + th(self.b, w - 28, 14) + 12
+    def draw(self, s, x, y, w, h):
+        rect(s, x, y, w, h, self.bg, None, MSO_SHAPE.ROUNDED_RECTANGLE, rad=min(.05, 5 / h))
+        box(s, x + 14, y + 10, w - 28, 24, self.t, 16, INK, True); box(s, x + 14, y + 40, w - 28, h - 48, self.b, 14, TEXT)
+class Prompt:
+    def __init__(self, t, tag="ΕΚΦΩΝΗΣΗ"): self.t, self.tag = t, tag
+    def h(self, w): return 28 + th(self.t, w - 28, 15) + 10
+    def draw(self, s, x, y, w, h):
+        rect(s, x, y, w, h, BLUE_BG); rect(s, x, y, 3.5, h, BLUE); label(s, x + 14, y + 9, w - 28, self.tag); box(s, x + 14, y + 27, w - 28, h - 34, self.t, 15, INK)
+class Label:
+    def __init__(self, t, gold=False): self.t, self.c = t, GOLD if gold else BLUE
+    def h(self, w): return 12
+    def draw(self, s, x, y, w, h): label(s, x, y, w, self.t, self.c)
+class Text:
+    def __init__(self, t, size=15): self.t, self.z = t, size
+    def h(self, w): return th(self.t, w, self.z)
+    def draw(self, s, x, y, w, h): box(s, x, y, w, h, self.t, self.z, INK)
+class Dia:
+    """διάγραμμα του σάιτ σε πλαίσιο"""
+    def __init__(self, name, height, alt="", gold=False, kmax=1.35): self.n, self.H, self.a, self.g, self.k = name, height, alt, gold, kmax
+    def h(self, w): return self.H
+    def draw(self, s, x, y, w, h):
+        rect(s, x, y, w, h, "FFFFFF", RULE, lw=.75); rect(s, x, y, 3, h, GOLD if self.g else BLUE); diagram(s, self.n, x + 14, y + 8, w - 24, h - 16, self.k, self.a)
+class Code:
+    def __init__(self, src, gold=False, size=13): self.l, self.g, self.z = src.strip("\n").split("\n"), gold, size
+    def h(self, w): return len(self.l) * self.z * 1.3 + 20
+    def draw(self, s, x, y, w, h):
+        if max(width(q, self.z, mono=True) for q in self.l) > w - 22: ERR.append(f"φαρδύς κώδικας {self.l[0]}")
+        rect(s, x, y, w, h, PAPER, RULE, lw=.75); rect(s, x, y, 3, h, GOLD if self.g else BLUE)
+        tf = box(s, x + 14, y + 10, w - 20, h - 18).text_frame; tf.word_wrap = False
+        for i, q in enumerate(self.l):
+            p = tf.paragraphs[0] if i == 0 else tf.add_paragraph(); p.line_spacing = Pt(self.z * 1.3); body, sep, com = q.partition("#")
+            for j, part in enumerate(re.split(KW, body)):
+                if part: run(p, part, self.z, BLUE if j % 2 else INK, False, MONO)
+            if sep: run(p, sep + com, self.z, MUTED, False, MONO)
+class Table:
+    def __init__(self, rows, colw, mono=(), rh=27): self.r, self.c, self.m, self.rh = rows, colw, mono, rh
+    def h(self, w): return self.rh * len(self.r)
+    def draw(self, s, x, y, w, h):
+        u = w / sum(self.c); t = s.shapes.add_table(len(self.r), len(self.c), Pt(x), Pt(y), Pt(w), Pt(h)).table
+        pr = t._tbl.tblPr; pr.set("bandRow", "0"); pr.find(qn("a:tableStyleId")).text = "{2D5ABB26-0587-4C30-8999-92F81FD0307C}"
+        for j, cw in enumerate(self.c): t.columns[j].width = Pt(cw * u)
+        for i, r in enumerate(self.r):
+            t.rows[i].height = Pt(self.rh)
+            for j, v in enumerate(r):
+                c = t.cell(i, j); c.vertical_anchor = MSO_ANCHOR.MIDDLE; c.margin_top = c.margin_bottom = Pt(1); c.margin_left = c.margin_right = Pt(6); p = c.text_frame.paragraphs[0]
+                if i == 0: run(p, caps(v), 10, MUTED, True, MONO)
+                elif j in self.m: run(p, v, 13, INK, False, MONO)
+                else: rich(p, v, 14, INK)
+                if nlines(v, self.c[j] * u - 13, 14 if i else 10) > 1: ERR.append(f"δίπλωσε κελί «{v}»")
+                c._tc.get_or_add_tcPr().insert(0, parse_xml(f'<a:lnB xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="9525"><a:solidFill><a:srgbClr val="{RULE}"/></a:solidFill></a:lnB>'))
+class Rows:
+    """αριθμημένες γραμμές με κουτάκι: [(ετικέτα, κείμενο)]"""
+    def __init__(self, items, bw=34, size=16, step=31): self.i, self.bw, self.z, self.st = items, bw, size, step
+    def hs(self, w): return [self.st + (nlines(t, w - self.bw - 14, self.z) - 1) * self.z * 1.36 for _, t in self.i]
+    def h(self, w): return sum(self.hs(w))
+    def draw(self, s, x, y, w, h):
+        for (a, t), k in zip(self.i, self.hs(w)):
+            rect(s, x, y + 2, self.bw, 20, PAPER, RULE, lw=.75); box(s, x, y + 2, self.bw, 20, a, 11, BLUE, align=PP_ALIGN.CENTER, mid=True, font=MONO)
+            box(s, x + self.bw + 12, y, w - self.bw - 12, k, t, self.z, INK); y += k
+
+ERR = []     # προβλήματα χώρου· τυπώνονται όλα στο τέλος
+
 class Deck:
-    def __init__(self, num, slug, title, sub, src):
-        self.num, self.slug, self.title, self.src = num, slug, title, src
+    def __init__(self, num, slug, title, sub, src, ex, big=44):
+        self.num, self.slug, self.title, self.src, self.ex = num, slug, title, src, ex
         self.p = p = Presentation(); p.slide_width, p.slide_height = Pt(960), Pt(540)
-        p.core_properties.title = f"ΠΛΗ11 · {num}. {title}"; p.core_properties.author = "ΠΛΗ11 · βοήθημα μελέτης"; p.core_properties.language = "el-GR"
-        for i in (0, 5):                                          # διατάξεις «Τίτλος» και «Μόνο τίτλος»
-            lay = p.slide_layouts[i]
+        c = p.core_properties; c.title = f"ΠΛΗ11 · {num}. {title}"; c.author = TEACHER or "ΠΛΗ11"; c.language = "el-GR"
+        first, self.lay = p.slide_layouts[0], p.slide_layouts[5]
+        for lay in (first, self.lay):
             for ph in list(lay.placeholders):
-                if ph.placeholder_format.type is not None and ph.placeholder_format.idx in (10, 11, 12): ph._element.getparent().remove(ph._element)
-        self.lay = p.slide_layouts[5]; h = self.lay.placeholders[0]
-        h.left, h.top, h.width, h.height = Pt(L), Pt(52), Pt(W), Pt(52)
-        c = p.slide_layouts[0]; a, b = c.placeholders[0], c.placeholders[1]
-        a.left, a.top, a.width, a.height = Pt(L), Pt(170), Pt(W), Pt(130); b.left, b.top, b.width, b.height = Pt(L), Pt(312), Pt(W), Pt(80)
-        s = p.slides.add_slide(c)
-        s.background.fill.solid(); s.background.fill.fore_color.rgb = rgb(NODE)
-        self._ph(s.shapes.title, title, 44, INK, MSO_ANCHOR.BOTTOM); self._ph(s.placeholders[1], sub, 22, INK, MSO_ANCHOR.TOP, False)
-        box(s, L, 56, W, 26, f"ΠΛΗ11 · Ενότητα {num} από 10", 18, INK, True)
-        self.n = 1
-        s.notes_slide.notes_text_frame.text = "Πηγή: " + src
-    def _ph(self, ph, t, size, color, anchor, bold=True):
-        tf = ph.text_frame; tf.word_wrap = True; tf.vertical_anchor = anchor
-        tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+                if ph.placeholder_format.idx in (10, 11, 12): ph._element.getparent().remove(ph._element)
+            lay.background.fill.solid(); lay.background.fill.fore_color.rgb = rgb(PAPER)
+        def put(ph, *g): ph.left, ph.top, ph.width, ph.height = map(Pt, g)
+        put(first.placeholders[0], L - 3, 184, 864, 79); put(first.placeholders[1], L, 272, 860, 32); put(self.lay.placeholders[0], L - 3, 50, 763, 46)
+        s = p.slides.add_slide(first); n0 = len(s.shapes)
+        # σταθερό πλαίσιο: μπάρα, σήμα, όνομα → μπαίνουν στις διατάξεις
+        rect(s, 0, 0, 9, 540, BLUE); rect(s, 780, 21, 26, 26, BLUE, None, MSO_SHAPE.ROUNDED_RECTANGLE, rad=.15); box(s, 780, 21, 26, 26, "11", 13, "FFFFFF", True, PP_ALIGN.CENTER, True)
+        box(s, 812, 19, 130, 30, "ΠΛΗ11\nΤεχν. Λογισμικού", 10, INK, True, mid=True)
+        if TEACHER: box(s, 657, 505, 248, 18, TEACHER, 10, MUTED, align=PP_ALIGN.RIGHT, font=MONO)
+        for sh in list(s.shapes)[n0:]:
+            for lay in (first, self.lay): lay.shapes._spTree.append(copy.deepcopy(sh._element))
+            sh._element.getparent().remove(sh._element)
+        while nlines(title, 860, big, True) > 1: big -= 1
+        self._ph(s.shapes.title, title, big, INK, MSO_ANCHOR.MIDDLE, True); self._ph(s.placeholders[1], sub, 18, TEXT, MSO_ANCHOR.MIDDLE, False)
+        label(s, L, 162, 700, f"Ενότητα {num} από 10 · {src.split(' ·')[0]}", BLUE, 12).text_frame.paragraphs[0].runs[0].font.bold = False
+        self.meta = s; self.n = 1; s.notes_slide.notes_text_frame.text = "Πηγή: " + src
+    def _ph(self, ph, t, size, color, anchor, bold):
+        tf = ph.text_frame; tf.word_wrap = True; tf.vertical_anchor = anchor; tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
         p = tf.paragraphs[0]; p.alignment = PP_ALIGN.LEFT; run(p, t, size, color, bold)
-    def slide(self, title, note="", src=None):
+    def page(self, kicker, title, rows, foot=None, src=None, note="", gap=13):
+        """rows: κάθε γραμμή = λίστα από στήλες, κάθε στήλη = λίστα από κομμάτια. Πρώτο στοιχείο tuple = αναλογία πλατών."""
         s = self.p.slides.add_slide(self.lay); self.n += 1
-        assert nlines(title, W, 32, True) == 1, title
-        self._ph(s.shapes.title, title, 32, INK, MSO_ANCHOR.MIDDLE)
-        box(s, L, 506, 700, 18, f"ΠΛΗ11 · {self.num}. {self.title}", 12, MUTED); box(s, R - 60, 506, 60, 18, str(self.n), 12, MUTED, align=PP_ALIGN.RIGHT)
+        if width(title, 30, True) > 720: ERR.append(f"μακρύς τίτλος {self.num}.{self.n}")
+        self._ph(s.shapes.title, title, 30, INK, MSO_ANCHOR.MIDDLE, True)
+        k = spaced(box(s, L, 30, 690, 16, f"{self.n:02d}  ", 10, BLUE, font=MONO, mid=True), 140); run(k.text_frame.paragraphs[0], caps(kicker), 10, MUTED, False, MONO); spaced(k, 140)
+        y = TOP
+        for row in rows:
+            ratio = row[0] if isinstance(row[0], tuple) else (1,) * len(row); cols = [c for c in row if not isinstance(c, tuple)]; cols = [c if isinstance(c, list) else [c] for c in cols]
+            u = (W - 21 * (len(cols) - 1)) / sum(ratio); ws = [r * u for r in ratio]
+            tall = [sum(b.h(w) for b in c) + gap * (len(c) - 1) for c, w in zip(cols, ws)]; H = max(tall); x = L
+            for c, w, t in zip(cols, ws, tall):
+                yy = y
+                for i, b in enumerate(c):
+                    h = b.h(w)
+                    if i == len(c) - 1 and isinstance(b, (Card, Code)) and len(cols) > 1 and H - t < 60: h += H - t       # ίσιο κάτω μέρος
+                    b.draw(s, x, yy, w, h); yy += h + gap
+                x += w + 21
+            y += H + gap
+        y -= gap
+        if y > FOOT - 4: ERR.append(f"ξεχειλίζει {self.num}.{self.n} «{title}» {y:.0f} (όριο {FOOT - 4})")
+        if foot:
+            from pptx.enum.dml import MSO_LINE
+            ln = s.shapes.add_connector(1, Pt(L), Pt(FOOT), Pt(921), Pt(FOOT)); ln.line.color.rgb = rgb(RULE); ln.line.width = Pt(.75); ln.line.dash_style = MSO_LINE.DASH; st = ln._element.find(qn("p:style")); ln._element.remove(st)
+            f = spaced(box(s, L, 481, W, 22, caps(foot[0]) + "   ", 10, GOLD, True, mid=True, font=MONO), 100); rich(f.text_frame.paragraphs[0], foot[1], 12.5, MUTED)
+            if width(foot[0], 10, mono=True) * 1.2 + width(foot[1].replace("**", ""), 12.5) > 820: ERR.append(f"μακρύ υποσέλιδο {self.num}.{self.n}")
         s.notes_slide.notes_text_frame.text = (note + "\n\n" if note else "") + "Πηγή: " + (src or self.src)
         return s
-    def fit(self, y, t):
-        assert y <= BOTTOM + 8, f"ξεχειλίζει ({self.num}.{self.n} {t}): {y:.0f}"
-    def lead(self, s, t, y=TOP, size=22):
-        h = nlines(t, W, size) * size * 1.36; box(s, L, y, W, h, t, size, TEXT); return y + h
-    def points(self, title, items, lead=None, note="", src=None, headw=None, nums=False, size=None):
-        """items: "κείμενο" ή ("όρος", "εξήγηση"). Γραμμές με λεπτή διαχωριστική."""
-        if size is None:                                           # όσο πιο μεγάλα γράμματα χωράνε
-            for size in (26, 24, 22):
-                pr = isinstance(items[0], tuple); hh = max(width(i[0], size, True) for i in items) + 34 if pr else 44 if nums else 0
-                n = [nlines(i[1] if pr else i, W - hh, size) for i in items]
-                if max(n) == 1 and len(items) * (size * 1.36 + 22) + (60 if lead else 0) <= BOTTOM - TOP: break
-        s = self.slide(title, note, src); y = TOP
-        if lead: y = self.lead(s, lead) + 16
-        pair = isinstance(items[0], tuple); hw = headw or (max(width(i[0], size, True) for i in items) + 34 if pair else 0)
-        if nums: hw = 44
-        rows = [(i if pair else (str(k + 1), i) if nums else ("", i)) for k, i in enumerate(items)]
-        hs = [nlines(b, W - hw, size) * size * 1.36 for _, b in rows]
-        pad = min(20, max(7, (BOTTOM - y - sum(hs)) / len(rows) / 2))
-        for k, ((a, b), h) in enumerate(zip(rows, hs)):
-            if k: rect(s, L, y, W, .75, RULE)
-            if a: box(s, L, y + pad, hw - 10, h, a, size, BLUE, True)
-            box(s, L + hw, y + pad, W - hw, h, b, size, INK if not pair else TEXT); y += h + 2 * pad
-        self.fit(y, title); return s
-    def fig(self, title, name, cap, note="", src=None, kmax=1.7):
-        s = self.slide(title, note, src); y = self.lead(s, cap)
-        diagram(s, name, L, y + 14, W, BOTTOM - y - 14, kmax, cap.replace("**", "")); return s
-    def two(self, title, a, b, note="", src=None, foot=None):
-        """Δύο στήλες για σύγκριση: (τίτλος, διάγραμμα ή None, κείμενο)"""
-        s = self.slide(title, note, src); cw = (W - 32) / 2; H = 300 if foot else 340; fs = 20 if a[1] else 24
-        if not a[1]: H = max(nlines(q[2], cw - 44, fs) for q in (a, b)) * fs * 1.36 + 92
-        for i, (h, d, t) in enumerate((a, b)):
-            x = L + i * (cw + 32); rect(s, x, TOP, cw, H, SOFT, None, MSO_SHAPE.ROUNDED_RECTANGLE, rad=.04) if not d else rect(s, x, TOP, cw, H, "FFFFFF", RULE, MSO_SHAPE.ROUNDED_RECTANGLE, 1, .04)
-            box(s, x + 22, TOP + 18, cw - 44, 36, h, 26, BLUE if not d else INK, True); th = nlines(t, cw - 44, fs) * fs * 1.36
-            if d: diagram(s, d, x + 18, TOP + 58, cw - 36, H - 58 - th - 26, 1.5, h); box(s, x + 22, TOP + H - th - 16, cw - 44, th, t, 20, TEXT)
-            else: assert H < 350, title; box(s, x + 22, TOP + 66, cw - 44, th, t, fs, TEXT)
-        if foot: box(s, L, TOP + H + 16, W, 56, foot, 20, INK)
-        return s
-    def stack(self, title, rows, foot, note="", src=None):
-        """Διαγράμματα το ένα κάτω από το άλλο: (ετικέτα, χρώμα, διάγραμμα)"""
-        s = self.slide(title, note, src); h = (BOTTOM - 56 - TOP) / len(rows)
-        for i, (t, c, d) in enumerate(rows):
-            if i: rect(s, L, TOP + i * h, W, .75, RULE)
-            box(s, L, TOP + i * h, 120, h, t, 26, c, True, mid=True); diagram(s, d, L + 130, TOP + i * h + 10, W - 130, h - 20, 1.15, t)
-        box(s, L, BOTTOM - 42, W, 36, foot, 24, INK); return s
-    def table(self, title, rows, colw, note="", src=None, size=18, lead=None, foot=None):
-        s = self.slide(title, note, src); y = TOP
-        if lead: y = self.lead(s, lead) + 12
-        end = BOTTOM - (40 if foot else 0); rh = min(46, (end - y) / len(rows)); u = W / sum(colw)
-        assert rh >= size * 1.36 + 4, (title, rh)
-        t = s.shapes.add_table(len(rows), len(colw), Pt(L), Pt(y), Pt(W), Pt(rh * len(rows))).table
-        pr = t._tbl.tblPr; pr.set("bandRow", "0"); sid = pr.find(qn("a:tableStyleId")); sid.text = "{2D5ABB26-0587-4C30-8999-92F81FD0307C}"
-        for j, cw in enumerate(colw): t.columns[j].width = Pt(cw * u)
-        for i, r in enumerate(rows):
-            t.rows[i].height = Pt(rh)
-            for j, v in enumerate(r):
-                c = t.cell(i, j); c.vertical_anchor = MSO_ANCHOR.MIDDLE; c.margin_top = c.margin_bottom = Pt(1); c.margin_left = Pt(10); c.margin_right = Pt(6)
-                assert nlines(v, colw[j] * u - 17, size, i == 0 or j == 0) == 1, (title, v)
-                if i == 0: c.fill.solid(); c.fill.fore_color.rgb = rgb(INK)
-                else: c.fill.background()
-                rich(c.text_frame.paragraphs[0], v, size, "FFFFFF" if i == 0 else INK if j == 0 else TEXT, i == 0 or j == 0)
-                if i:
-                    tc = c._tc.get_or_add_tcPr(); tc.insert(0, parse_xml(f'<a:lnB xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="9525"><a:solidFill><a:srgbClr val="{RULE}"/></a:solidFill></a:lnB>'))
-        if foot: box(s, L, y + rh * len(rows) + 14, W, 28, foot, 20, INK)
-        return s
-    def code(self, title, src_code, side, note="", src=None, hl=(), size=18):
-        s = self.slide(title, note, src); lines = src_code.strip("\n").split("\n"); cw = max(width(q, size, mono=True) for q in lines) + 48
-        cw = max(cw, 440); lh = size * 1.32; h = len(lines) * lh + 32
-        rect(s, L, TOP, cw, h, "16142B", None, MSO_SHAPE.ROUNDED_RECTANGLE, rad=.03)
-        b = box(s, L + 22, TOP + 16, cw - 40, h - 32, "", size); tf = b.text_frame; tf.word_wrap = False
-        for i, q in enumerate(lines):
-            p = tf.paragraphs[0] if i == 0 else tf.add_paragraph(); p.line_spacing = Pt(lh)
-            run(p, q, size, YELLOW if i in hl else "E8E6FF", i in hl, MONO)
-        self.fit(TOP + h, title); x = L + cw + 32; y = TOP + 4
-        for t in side:
-            th = nlines(t, R - x, 20) * 27.5; box(s, x, y, R - x, th, t, 20, TEXT); y += th + 18
-        self.fit(y - 18, title); return s
-    def quiz(self, q, opts, a, why, fig=None, src=None):
-        """Δύο διαφάνειες: η ερώτηση και μετά η ίδια με την απάντηση."""
-        for ans in (False, True):
-            s = self.slide("Δοκίμασε" if not ans else "Απάντηση", "Άφησε λίγο χρόνο πριν δείξεις την επόμενη διαφάνεια." if not ans else why, src)
-            y = self.lead(s, "**" + q + "**", size=24) + 14
-            if fig: diagram(s, fig, L, y, W, 150, 1.4, q); y += 162
-            oh = min(50, (BOTTOM - 62 - y) / len(opts) - 8)
-            for i, o in enumerate(opts):
-                ok = ans and i == a
-                rect(s, L, y, W, oh, GREEN_BG if ok else "FFFFFF", GREEN if ok else RULE, MSO_SHAPE.ROUNDED_RECTANGLE, 2 if ok else 1, .18)
-                box(s, L + 18, y, W - 36, oh, ("✓  " if ok else "") + o, 20, INK if ok or not ans else MUTED, ok, mid=True); y += oh + 8
-            if ans: box(s, L, y + 8, W, 56, why, 20, TEXT); self.fit(y + 8 + nlines(why, W, 20) * 27, q)
-    def keep(self, items):
-        s = self.slide("Κράτα αυτά", f"Συνέχεια στο σάιτ: Εργαστήριο, ενότητα {self.num}."); s.background.fill.solid(); s.background.fill.fore_color.rgb = rgb(YELLOW)
-        y = TOP + 6
-        for i, t in enumerate(items):
-            h = nlines(t, W - 50, 26) * 35; box(s, L, y, 40, h, str(i + 1), 26, INK, True); box(s, L + 50, y, W - 50, h, t, 26, INK); y += h + 22
-        self.fit(y, "keep"); box(s, L, 462, W, 26, f"Τώρα εξάσκηση: στο σάιτ, Εργαστήριο, ενότητα {self.num}.", 18, INK)
+    def goals(self, items, card, foot):
+        self.page("Στόχοι", "Τι θα ξέρεις στο τέλος", [[Rows([(str(i + 1), t) for i, t in enumerate(items)])], [Card(*card)]], foot)
+    def recap(self, cards, text, nxt):
+        self.page("Σύνοψη", "Τι κρατάμε", [[Card(*c) for c in cards], [Text(text, 17)], [Card(*nxt)]], ("Για το σπίτι", f"Οι **{self.ex} ασκήσεις** της ενότητας {self.num} στο Εργαστήριο του σάιτ. Ελέγχονται αμέσως."), gap=24)
     def save(self):
-        f = os.path.join(OUT, f"plh11-{self.num:02d}-{self.slug}.pptx"); self.p.save(f); print("OK", os.path.basename(f), self.n, "διαφάνειες"); return self.n
+        box(self.meta, L, 328, 830, 20, f"Θεωρία + {self.ex} ασκήσεις στο σάιτ          {self.n} διαφάνειες", 13, TEXT)
+        box(self.meta, L, 356, 830, 20, "Αρχές Τεχνολογίας Λογισμικού · Βασισμένο στις διαφάνειες των ΟΣΣ του ΕΑΠ", 13, MUTED)
+        f = os.path.join(OUT, f"plh11-{self.num:02d}-{self.slug}.pptx"); self.p.save(f); print("OK", os.path.basename(f), self.n, "διαφάνειες")
