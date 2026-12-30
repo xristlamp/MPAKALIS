@@ -14,6 +14,12 @@
     return "📖 " + esc(d[0]) + " · " + (r[1].length > 1 ? "διαφάνειες " : "διαφάνεια ") + r[1].map(function (n) { return '<a href="' + d[1] + "#page=" + n + '" target="_blank" rel="noopener">' + n + "</a>"; }).join(", ");
   }
 
+  // οι δικές μας διαφάνειες της ενότητας (tools/make_slides.py)
+  function deckBtns(u) {
+    var f = "files/slides/plh11-" + (u.num < 10 ? "0" : "") + u.num + "-" + u.slides;
+    return '<a class="btn" href="' + f + '.pdf" target="_blank" rel="noopener">🖥️ Διαφάνειες</a><a class="btn check" href="' + f + '.pptx" download>PowerPoint ↓</a>';
+  }
+
   /* ---------- XP ---------- */
   function total() { return Object.keys(done).reduce(function (s, k) { return s + (done[k] || 0); }, 0); }
   function level() { return Math.floor(total() / XP_LEVEL) + 1; }
@@ -44,13 +50,13 @@
     panel.innerHTML = '<div class="path">' + UNITS.map(function (u, i) {
       var l = exs(u.num), d = nDone(l), rd = done["t" + u.num], full = rd && d === l.length;
       return '<article class="quest sticker' + (full ? " done" : "") + '" style="--i:' + i + '"><div class="node">' + (full ? "✓" : u.num) + '</div><div class="top"><span class="pill">' + u.emoji + " Ενότητα " + u.num + "</span>" + (rd ? '<span class="pill ok">✓ Διαβάστηκε</span>' : "") +
-        '<span class="pill">🧪 ' + d + "/" + l.length + "</span></div><h3>" + esc(u.title) + "</h3><p>" + esc(u.desc) + '</p><div class="actions"><a class="btn go" href="#theoria/' + u.num + '">Διάβασε →</a><a class="btn" href="#lab/' + u.num + '">🧪 Ασκήσεις</a><a class="btn check" href="' + DECKS[u.ref[0]][1] + "#page=" + u.ref[1] + '" target="_blank" rel="noopener">Διαφάνειες ' + u.ref[1] + "–" + u.ref[2] + "</a></div></article>";
+        '<span class="pill">🧪 ' + d + "/" + l.length + "</span></div><h3>" + esc(u.title) + "</h3><p>" + esc(u.desc) + '</p><div class="actions"><a class="btn go" href="#theoria/' + u.num + '">Διάβασε →</a><a class="btn" href="#lab/' + u.num + '">🧪 Ασκήσεις</a>' + deckBtns(u) + '<a class="btn check" href="' + DECKS[u.ref[0]][1] + "#page=" + u.ref[1] + '" target="_blank" rel="noopener">Διαφάνειες ΕΑΠ ' + u.ref[1] + "–" + u.ref[2] + "</a></div></article>";
     }).join("") + "</div>";
   }
   function theoryUnit(u) {
     var k = "t" + u.num, i = UNITS.indexOf(u), nx = UNITS[i + 1];
     panel.innerHTML = '<div class="reader"><nav class="toc sticker" aria-label="Περιεχόμενα ενότητας"><a href="#theoria">← Όλες οι ενότητες</a>' + u.s.map(function (s, j) { return '<a href="#" data-go="s' + j + '">' + esc(s.h) + "</a>"; }).join("") + "</nav>" +
-      '<article class="art sticker"><span class="pill">' + u.emoji + " Ενότητα " + u.num + "</span><h2>" + esc(u.title) + "</h2>" + u.s.map(function (s, j) {
+      '<article class="art sticker"><span class="pill">' + u.emoji + " Ενότητα " + u.num + "</span><h2>" + esc(u.title) + '</h2><div class="actions" style="margin-top:12px">' + deckBtns(u) + "</div>" + u.s.map(function (s, j) {
         var g = s.g, t = s.tree; if (t) { var r = G.ddp(DG[t[0]], t[1], t[2]); g = G.tree(r.root, r.mods); }
         return '<section id="s' + j + '"><h3>' + esc(s.h) + "</h3>" + s.b + (g ? '<figure><div class="gwrap">' + G.draw(g, { label: s.cap }) + "</div><figcaption>" + esc(s.cap) + "</figcaption></figure>" : "") + '<div class="pg">' + refHTML([u.ref[0], s.p]) + "</div></section>";
       }).join("") + '<div class="keep"><b>📌 Κράτα αυτά</b><ul>' + u.keep.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + '</ul></div><div class="actions"><button type="button" class="btn go" id="readbtn"></button><a class="btn" href="#lab/' + u.num + '">🧪 Πάμε στις ασκήσεις</a>' + (nx ? '<a class="btn check" href="#theoria/' + nx.num + '">Επόμενη ενότητα →</a>' : "") + "</div></article></div>";
